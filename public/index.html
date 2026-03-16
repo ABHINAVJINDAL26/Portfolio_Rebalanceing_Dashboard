@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Rebalancer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    header {
+      background: #1a365d;
+      color: #fff;
+      border-radius: 10px;
+      padding: 24px 32px;
+      margin-bottom: 28px;
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header p  { margin-top: 4px; font-size: 0.95rem; opacity: 0.8; }
+
+    .client-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      gap: 48px;
+      flex-wrap: wrap;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .stat label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #718096; }
+    .stat p     { font-size: 1.5rem; font-weight: 700; color: #2d3748; margin-top: 2px; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .card h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; color: #2d3748; }
+
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    thead th {
+      background: #edf2f7;
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      color: #4a5568;
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    tbody tr:hover { background: #f7fafc; }
+    tbody td { padding: 11px 14px; border-bottom: 1px solid #e2e8f0; }
+    tfoot td { padding: 12px 14px; font-weight: 600; background: #f7fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .badge-BUY    { background: #c6f6d5; color: #22543d; }
+    .badge-SELL   { background: #fed7d7; color: #742a2a; }
+    .badge-HOLD   { background: #e2e8f0; color: #4a5568; }
+    .badge-REVIEW { background: #fefcbf; color: #744210; }
+
+    .drift-pos { color: #276749; font-weight: 600; }
+    .drift-neg { color: #c53030; font-weight: 600; }
+    .drift-zero{ color: #718096; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .summary-box {
+      border-radius: 10px;
+      padding: 20px 24px;
+      text-align: center;
+    }
+    .summary-box label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; opacity: .7; display: block; margin-bottom: 6px; }
+    .summary-box .val  { font-size: 1.45rem; font-weight: 700; }
+    .box-buy  { background: #c6f6d5; color: #22543d; }
+    .box-sell { background: #fed7d7; color: #742a2a; }
+    .box-cash { background: #bee3f8; color: #2a4365; }
+
+    .btn-analyze {
+      padding: 10px 28px;
+      background: #2f855a;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .btn-analyze:hover:not(:disabled) { background: #276749; }
+    .btn-analyze:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    .btn-save {
+      display: block;
+      margin: 0 auto;
+      padding: 13px 40px;
+      background: #2b6cb0;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: .03em;
+      transition: background .2s;
+    }
+    .btn-save:hover:not(:disabled) { background: #2c5282; }
+    .btn-save:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      padding: 14px 22px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: .95rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; pointer-events: auto; }
+    .toast.success { background: #276749; color: #fff; }
+    .toast.error   { background: #c53030; color: #fff; }
+
+    #loading {
+      text-align: center;
+      padding: 60px;
+      font-size: 1.1rem;
+      color: #718096;
+    }
+    #error-msg {
+      background: #fed7d7;
+      color: #742a2a;
+      padding: 16px 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .session-block {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .session-header {
+      background: #edf2f7;
+      padding: 12px 16px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: .88rem;
+      color: #4a5568;
+    }
+    .session-header strong { color: #2d3748; }
+    .session-items { padding: 0 8px 8px; }
+    .session-items table { font-size: .85rem; }
+    .session-items thead th { font-size: .75rem; }
+
+    @media (max-width: 640px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      .client-card  { flex-direction: column; gap: 20px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Portfolio Rebalancer</h1>
+    <p>Mutual fund drift analysis &amp; rebalancing recommendations</p>
+  </header>
+
+  <!-- Client selector panel -->
+  <div class="card" id="selector-panel">
+    <h2>Select Client</h2>
+    <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:8px">
+      <div>
+        <label for="client-select" style="display:block;font-size:.8rem;color:#718096;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Client</label>
+        <select id="client-select" style="padding:10px 14px;border:1px solid #cbd5e0;border-radius:8px;font-size:.95rem;min-width:220px;background:#fff;color:#2d3748;cursor:pointer">
+          <option value="">— choose a client —</option>
+          <option value="C001">C001 — Amit Sharma</option>
+          <option value="C002">C002 — Priya Nair</option>
+          <option value="C003">C003 — Rohan Mehta</option>
+        </select>
+      </div>
+      <button class="btn-analyze" id="btn-analyze" onclick="analyzePortfolio()" disabled>
+        Analyze Portfolio
+      </button>
+    </div>
+  </div>
+
+  <div id="error-msg"></div>
+  <div id="loading" style="display:none">Analyzing portfolio&hellip;</div>
+  <div id="app" style="display:none">
+
+    <div class="client-card" id="client-info"></div>
+
+    <div class="summary-grid" id="summary-grid"></div>
+
+    <div class="card">
+      <h2>Rebalancing Details</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Fund Name</th>
+              <th>Asset Class</th>
+              <th>Target %</th>
+              <th>Current %</th>
+              <th>Drift</th>
+              <th>Action</th>
+              <th>Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="items-body"></tbody>
+          <tfoot id="items-foot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <button class="btn-save" id="btn-save" onclick="saveRebalance()">
+      Save Rebalancing Recommendation
+    </button>
+
+    <!-- Saved Sessions -->
+    <div class="card" id="sessions-card" style="margin-top:24px;display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h2 style="margin:0">Saved Sessions</h2>
+        <button onclick="loadSessions()" style="padding:6px 16px;border:1px solid #cbd5e0;border-radius:6px;background:#fff;cursor:pointer;font-size:.85rem;color:#4a5568">&#8635; Refresh</button>
+      </div>
+      <div id="sessions-body"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let currentClientId = null;
+  let analysisData = null;
+
+  // Enable/disable Analyze button based on selection
+  document.getElementById('client-select').addEventListener('change', function () {
+    document.getElementById('btn-analyze').disabled = !this.value;
+    // Hide previous results when client changes
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+  });
+
+  function fmt(n) {
+    return new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }).format(n);
+  }
+
+  function pct(n) { return n.toFixed(2) + '%'; }
+
+  function driftClass(d) {
+    if (d > 0)  return 'drift-pos';
+    if (d < 0)  return 'drift-neg';
+    return 'drift-zero';
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + type;
+    setTimeout(() => { t.className = 'toast'; }, 4000);
+  }
+
+  async function analyzePortfolio() {
+    const sel = document.getElementById('client-select');
+    currentClientId = sel.value;
+    if (!currentClientId) return;
+
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('btn-analyze').disabled = true;
+
+    try {
+      const res = await fetch(`/api/portfolio/${currentClientId}`);
+      if (!res.ok) throw new Error((await res.json()).error || 'Server error');
+      analysisData = await res.json();
+      render(analysisData);
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('app').style.display = '';
+    } catch (e) {
+      document.getElementById('loading').style.display = 'none';
+      const err = document.getElementById('error-msg');
+      err.textContent = 'Failed to load portfolio: ' + e.message;
+      err.style.display = 'block';
+    } finally {
+      document.getElementById('btn-analyze').disabled = false;
+    }
+  }
+
+  // Asset class lookup built from table data
+  const assetClassMap = {
+    'F001': 'Equity', 'F002': 'Equity', 'F003': 'Equity',
+    'F004': 'Debt',   'F005': 'Gold',   'F006': '—'
+  };
+
+  function render(data) {
+    // Client info
+    document.getElementById('client-info').innerHTML = `
+      <div class="stat"><label>Client</label><p>${data.client.client_name}</p></div>
+      <div class="stat"><label>Client ID</label><p>${data.client.client_id}</p></div>
+      <div class="stat"><label>Portfolio Value</label><p>₹${fmt(data.totalPortfolio)}</p></div>
+      <div class="stat"><label>Total Invested</label><p>₹${fmt(data.client.total_invested)}</p></div>
+    `;
+
+    // Summary boxes
+    document.getElementById('summary-grid').innerHTML = `
+      <div class="summary-box box-buy">
+        <label>Total to BUY</label>
+        <div class="val">₹${fmt(data.totalToBuy)}</div>
+      </div>
+      <div class="summary-box box-sell">
+        <label>Total to SELL</label>
+        <div class="val">₹${fmt(data.totalToSell)}</div>
+      </div>
+      <div class="summary-box box-cash">
+        <label>Fresh Cash Required</label>
+        <div class="val">₹${fmt(Math.max(0, data.netCashNeeded))}</div>
+      </div>
+    `;
+
+    // Table rows
+    const tbody = document.getElementById('items-body');
+    tbody.innerHTML = '';
+    data.items.forEach((item, i) => {
+      const dSign = item.drift > 0 ? '+' : '';
+      const amtDisplay = item.action === 'REVIEW' ? '—' :
+        (item.action === 'HOLD' ? '—' : '₹' + fmt(item.amount));
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td>
+          ${item.fund_name}
+          ${!item.is_model_fund ? '<span style="font-size:.72rem;color:#b7791f;margin-left:6px">[Not in Model]</span>' : ''}
+        </td>
+        <td>${assetClassMap[item.fund_id] || '—'}</td>
+        <td>${item.target_pct ? pct(item.target_pct) : '—'}</td>
+        <td>${pct(item.current_pct)}</td>
+        <td class="${driftClass(item.drift)}">${dSign}${pct(item.drift)}</td>
+        <td><span class="badge badge-${item.action}">${item.action}</span></td>
+        <td>${amtDisplay}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Footer totals
+    const tfoot = document.getElementById('items-foot');
+    tfoot.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align:right">Total to BUY</td>
+        <td style="color:#22543d">₹${fmt(data.totalToBuy)}</td>
+      </tr>
+      <tr>
+        <td colspan="7" style="text-align:right">Total to SELL</td>
+        <td style="color:#c53030">₹${fmt(data.totalToSell)}</td>
+      </tr>
+      <tr>
+        <td colspan="7" style="text-align:right">Fresh Cash Required</td>
+        <td style="color:#2a4365">₹${fmt(Math.max(0, data.netCashNeeded))}</td>
+      </tr>
+    `;
+  }
+
+  async function saveRebalance() {
+    if (!currentClientId) return;
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const res = await fetch(`/api/rebalance/${currentClientId}`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Save failed');
+      showToast(`Saved! Session ID: ${json.sessionId}`, 'success');
+      await loadSessions(); // auto-refresh sessions after save
+    } catch (e) {
+      showToast('Error: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save Rebalancing Recommendation';
+    }
+  }
+
+  async function loadSessions() {
+    if (!currentClientId) return;
+    const card = document.getElementById('sessions-card');
+    const body = document.getElementById('sessions-body');
+    body.innerHTML = '<p style="color:#718096;padding:8px 0">Loading…</p>';
+    card.style.display = '';
+
+    try {
+      const res = await fetch(`/api/sessions/${currentClientId}`);
+      const sessions = await res.json();
+
+      if (!sessions.length) {
+        body.innerHTML = '<p style="color:#718096;padding:8px 0">No saved sessions yet for this client.</p>';
+        return;
+      }
+
+      body.innerHTML = sessions.map(s => {
+        const dt = new Date(s.created_at).toLocaleString('en-IN');
+        const rows = s.items.map(it => `
+          <tr>
+            <td>${it.fund_name}${!it.is_model_fund ? ' <span style="font-size:.7rem;color:#b7791f">[Not in Model]</span>' : ''}</td>
+            <td><span class="badge badge-${it.action}">${it.action}</span></td>
+            <td>${it.action === 'REVIEW' || it.action === 'HOLD' ? '—' : '₹' + fmt(it.amount)}</td>
+            <td>${it.current_pct.toFixed(2)}%</td>
+            <td>${it.target_pct ? it.target_pct.toFixed(2) + '%' : '—'}</td>
+          </tr>`).join('');
+
+        return `
+          <div class="session-block">
+            <div class="session-header">
+              <span>Session <strong>#${s.session_id}</strong></span>
+              <span>Saved: <strong>${dt}</strong></span>
+              <span>Portfolio: <strong>₹${fmt(s.portfolio_value)}</strong></span>
+              <span style="color:#22543d">BUY: <strong>₹${fmt(s.total_to_buy)}</strong></span>
+              <span style="color:#c53030">SELL: <strong>₹${fmt(s.total_to_sell)}</strong></span>
+              <span style="color:#2a4365">Cash needed: <strong>₹${fmt(Math.max(0, s.net_cash_needed))}</strong></span>
+              <span class="badge badge-${s.status}">${s.status}</span>
+            </div>
+            <div class="session-items">
+              <table>
+                <thead><tr><th>Fund</th><th>Action</th><th>Amount</th><th>Current %</th><th>Target %</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>`;
+      }).join('');
+    } catch (e) {
+      body.innerHTML = '<p style="color:#c53030">Failed to load sessions: ' + e.message + '</p>';
+    }
+  }
+</script>
+</body>
+</html>
